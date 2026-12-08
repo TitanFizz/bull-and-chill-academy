@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0f172a">
+<title>Bull & Chill Academy</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+<style>
+:root {
+  --bg: #0f172a;
+  --panel: #1e293b;
+  --border: #334155;
+  --green: #34d399;
+  --red: #fb7185;
+  --blue: #60a5fa;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, sans-serif;
+}
+
+main {
+  max-width: 760px;
+  margin: auto;
+  padding: 20px;
+}
+
+header {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 24px;
+}
+
+h1 {
+  font-size: 25px;
+  color: var(--green);
+  margin: 0;
+}
+
+h2 { font-size: 21px; }
+h3 { margin: 8px 0; }
+
+p {
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.subtitle {
+  font-size: 11px;
+  letter-spacing: 3px;
+  color: var(--muted);
+}
+
+button, select {
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 13px;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--green);
+}
+
+button:disabled {
+  cursor: default;
+}
+
+.primary {
+  background: var(--green);
+  color: #052e25;
+  border: none;
+  font-weight: bold;
+}
+
+.menu {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.tile {
+  text-align: left;
+  min-height: 145px;
+  padding: 18px;
+}
+
+.tile span {
+  display: block;
+  font-size: 28px;
+  margin-bottom: 12px;
+}
+
+.tile small {
+  color: var(--muted);
+  display: block;
+  margin-top: 8px;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 16px;
+  border-radius: 14px;
+  margin: 14px 0;
+}
+
+.toolbar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 15px 0;
+}
+
+.stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  margin: 20px 0;
+  color: var(--muted);
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.memory-card {
+  aspect-ratio: 3/4;
+  padding: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 12px;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+.memory-card.hidden {
+  color: var(--green);
+  font-size: 22px;
+  background: #18253b;
+}
+
+.memory-card.matched {
+  background: #064e3b;
+  border-color: var(--green);
+}
+
+svg {
+  width: 100%;
+  height: auto;
+}
+
+.options {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0;
+}
+
+.correct {
+  border-color: var(--green);
+  background: #064e3b;
+}
+
+.wrong {
+  border-color: var(--red);
+  background: #4c1928;
+}
+
+.tag {
+  display: inline-block;
+  color: var(--blue);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.progress {
+  height: 6px;
+  border-radius: 10px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.progress div {
+  height: 100%;
+  background: var(--green);
+}
+
+footer {
+  text-align: center;
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 35px;
+}
+
+@media(max-width: 380px) {
+  main { padding: 12px; }
+  .memory-card { font-size: 10px; }
+}
+</style>
+</head>
+
+<body>
+<main>
+<header>
+  <h1>🐂 Bull & Chill</h1>
+  <div class="subtitle">TRADING ACADEMY</div>
+</header>
+
+<div id="app"></div>
+
+<footer>
+  BULL & CHILL • LEARN • PRACTICE • IMPROVE
+</footer>
+</main>
+
+<script>
+const tg = window.Telegram?.WebApp;
+if (tg) {
+  tg.ready();
+  tg.expand();
+}
+
+const patterns = [
+  {
+    name: "Double sommet",
+    type: "Retournement",
+    bias: "Baissier",
+    path: "10,95 25,65 40,20 55,60 70,20 85,60 110,105",
+    lines: [[35,60,110,60]],
+    desc: "Deux sommets proches. La rupture du support intermédiaire confirme théoriquement le retournement baissier."
+  },
+  {
+    name: "Double creux",
+    type: "Retournement",
+    bias: "Haussier",
+    path: "10,15 25,55 40,100 55,60 70,100 85,60 110,15",
+    lines: [[35,60,110,60]],
+    desc: "Deux creux proches. La cassure de la résistance intermédiaire constitue le signal de confirmation."
+  },
+  {
+    name: "Épaule-tête-épaule",
+    type: "Retournement",
+    bias: "Baissier",
+    path: "5,100 20,65 30,35 45,70 60,10 75,70 90,35 105,70 115,105",
+    lines: [[30,70,115,70]],
+    desc: "Trois sommets dont celui du milieu est le plus haut. La rupture de la ligne de cou confirme la figure."
+  },
+  {
+    name: "ETE inversée",
+    type: "Retournement",
+    bias: "Haussier",
+    path: "5,15 20,55 30,85 45,50 60,110 75,50 90,85 105,50 115,10",
+    lines: [[30,50,115,50]],
+    desc: "Trois creux dont celui du milieu est le plus profond. La cassure de la ligne de cou favorise un scénario haussier."
+  },
+  {
+    name: "Triple sommet",
+    type: "Retournement",
+    bias: "Baissier",
+    path: "5,105 20,25 35,65 50,25 65,65 80,25 95,65 115,105",
+    lines: [[20,65,115,65]],
+    desc: "Trois tentatives de franchissement d'une résistance. La cassure du support valide théoriquement la figure."
+  },
+  {
+    name: "Triple creux",
+    type: "Retournement",
+    bias: "Haussier",
+    path: "5,15 20,95 35,55 50,95 65,55 80,95 95,55 115,15",
+    lines: [[20,55,115,55]],
+    desc: "Trois tests d'un support suivis d'une cassure de la résistance intermédiaire."
+  },
+  {
+    name: "Drapeau haussier",
+    type: "Continuation",
+    bias: "Haussier",
+    path: "5,110 35,20 45,45 55,30 65,55 75,40 85,65 95,45 115,5",
+    lines: [[35,20,95,50],[40,43,90,68]],
+    desc: "Une impulsion haussière suivie d'une consolidation descendante. La sortie par le haut favorise la continuation."
+  },
+  {
+    name: "Drapeau baissier",
+    type: "Continuation",
+    bias: "Baissier",
+    path: "5,5 35,95 45,70 55,85 65,60 75,75 85,50 95,70 115,115",
+    lines: [[35,95,95,65],[40,72,90,47]],
+    desc: "Une impulsion baissière suivie d'une consolidation ascendante. La sortie par le bas favorise la continuation."
+  },
+  {
+    name: "Triangle ascendant",
+    type: "Continuation",
+    bias: "Souvent haussier",
+    path: "5,110 20,30 35,90 50,30 65,65 80,30 95,45 115,5",
+    lines: [[20,30,105,30],[20,110,105,35]],
+    desc: "Une résistance horizontale et des creux ascendants. Le sens de la cassure reste déterminant."
+  },
+  {
+    name: "Triangle descendant",
+    type: "Continuation",
+    bias: "Souvent baissier",
+    path: "5,5 20,90 35,25 50,90 65,50 80,90 95,75 115,115",
+    lines: [[20,90,105,90],[20,5,105,85]],
+    desc: "Un support horizontal et des sommets descendants. Une rupture du support favorise le scénario baissier."
+  },
+  {
+    name: "Fanion haussier",
+    type: "Continuation",
+    bias: "Haussier",
+    path: "5,110 30,15 40,80 50,30 60,65 70,40 80,55 90,43 115,5",
+    lines: [[30,15,95,48],[40,80,95,48]],
+    desc: "Une impulsion haussière suivie d'une courte consolidation convergente."
+  },
+  {
+    name: "Rectangle haussier",
+    type: "Continuation",
+    bias: "Haussier",
+    path: "5,110 25,25 40,75 55,25 70,75 85,25 100,75 115,5",
+    lines: [[25,25,115,25],[25,75,105,75]],
+    desc: "Une consolidation entre deux niveaux horizontaux après une hausse. La cassure supérieure favorise la continuation."
+  }
+];
+
+const app = document.getElementById("app");
+
+let timer = null;
+let gameId = 0;
+
+function stopGame() {
+  clearInterval(timer);
+  gameId++;
+}
+
+function shuffle(items) {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function chart(p) {
+  return `
+  <svg viewBox="0 0 120 120" aria-label="Figure chartiste">
+    ${[20,40,60,80,100].map(y =>
+      `<line x1="0" y1="${y}" x2="120" y2="${y}"
+      stroke="#334155" stroke-width=".5"/>`
+    ).join("")}
+    ${p.lines.map(l =>
+      `<line x1="${l[0]}" y1="${l[1]}"
+      x2="${l[2]}" y2="${l[3]}"
+      stroke="#fbbf24" stroke-width="1"
+      stroke-dasharray="3 2"/>`
+    ).join("")}
+    <polyline points="${p.path}"
+      fill="none" stroke="#34d399"
+      stroke-width="2.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"/>
+  </svg>`;
+}
+
+function getRecords() {
+  try {
+    return JSON.parse(localStorage.getItem("bcRecords")) || {};
+  } catch {
+    return {};
+  }
+}
+
+function saveRecord(key, score, lowerIsBetter = false) {
+  const records = getRecords();
+
+  if (
+    records[key] === undefined ||
+    (lowerIsBetter
+      ? score < records[key]
+      : score > records[key])
+  ) {
+    records[key] = score;
+  }
+
+  try {
+    localStorage.setItem("bcRecords", JSON.stringify(records));
+  } catch {}
+}
+
+function home() {
+  stopGame();
+
+  app.innerHTML = `
+    <h2>Entraîne-toi au trading</h2>
+    <p>Apprends à reconnaître les configurations du marché.</p>
+
+    <div class="menu">
+      <button class="tile" onclick="memoryMenu()">
+        <span>🧩</span>
+        <strong>Memory</strong>
+        <small>Associe les figures à leur nom.</small>
+      </button>
+
+      <button class="tile" onclick="startQuiz()">
+        <span>🧠</span>
+        <strong>Quiz</strong>
+        <small>10 questions pour te tester.</small>
+      </button>
+
+      <button class="tile" onclick="library()">
+        <span>📚</span>
+        <strong>Bibliothèque</strong>
+        <small>12 figures à maîtriser.</small>
+      </button>
+
+      <button class="tile" onclick="recordsPage()">
+        <span>🏆</span>
+        <strong>Mes records</strong>
+        <small>Mesure ta progression.</small>
+      </button>
+    </div>
+
+    <div class="panel">
+      <strong>🎯 Objectif</strong>
+      <p>Reconnaître les figures, comprendre leur contexte et attendre leur confirmation.</p>
+    </div>
+  `;
+}
+
+function backButton() {
+  return `<button onclick="home()">← Accueil</button>`;
+}
+
+function memoryMenu() {
+  stopGame();
+
+  app.innerHTML = `
+    ${backButton()}
+    <h2>🧩 Memory chartiste</h2>
+    <p>Retourne deux cartes et associe chaque figure à son nom.</p>
+    <div class="options">
+      <button onclick="startMemory(4)">🟢 Débutant — 4 paires</button>
+      <button onclick="startMemory(8)">🟠 Intermédiaire — 8 paires</button>
+      <button onclick="startMemory(12)">🔴 Expert — 12 paires</button>
+    </div>
+  `;
+}
+
+function startMemory(count) {
+  stopGame();
+  const currentGame = gameId;
+
+  const selected = shuffle(patterns).slice(0, count);
+
+  const cards = shuffle(selected.flatMap(p => [
+    { p, kind: "chart", matched: false },
+    { p, kind: "name", matched: false }
+  ]));
+
+  let opened = [];
+  let moves = 0;
+  let pairs = 0;
+  let locked = false;
+  const started = Date.now();
+
+  app.innerHTML = `
+    ${backButton()}
+    <h2>🧩 Memory</h2>
+    <div class="stats">
+      <span id="pairs">0/${count} paires</span>
+      <span id="moves">0 essais</span>
+      <span id="time">0 s</span>
+    </div>
+    <div class="board" id="board"></div>
+    <div id="result"></div>
+  `;
+
+  const board = document.getElementById("board");
+
+  timer = setInterval(() => {
+    document.getElementById("time").textContent =
+      Math.floor((Date.now() - started) / 1000) + " s";
+  }, 1000);
+
+  function render() {
+    board.innerHTML = "";
+
+    cards.forEach((card, i) => {
+      const button = document.createElement("button");
+      button.className = "memory-card";
+
+      const visible = card.matched || opened.includes(i);
+
+      if (card.matched) button.classList.add("matched");
+      if (!visible) button.classList.add("hidden");
+
+      button.innerHTML = visible
+        ? card.kind === "chart"
+          ? chart(card.p)
+          : card.p.name
+        : "B&C";
+
+      button.disabled = card.matched;
+      button.onclick = () => flip(i);
+      board.appendChild(button);
+    });
+  }
+
+  function flip(i) {
+    if (locked || cards[i].matched || opened.includes(i)) return;
+
+    opened.push(i);
+    render();
+
+    if (opened.length !== 2) return;
+
+    moves++;
+    document.getElementById("moves").textContent = moves + " essais";
+
+    const [a, b] = opened.map(n => cards[n]);
+
+    if (a.p.name === b.p.name && a.kind !== b.kind) {
+      a.matched = b.matched = true;
+      pairs++;
+      opened = [];
+
+      document.getElementById("pairs").textContent =
+        pairs + "/" + count + " paires";
+
+      tg?.HapticFeedback?.notificationOccurred("success");
+      render();
+
+      if (pairs === count) {
+        clearInterval(timer);
+
+        const seconds = Math.floor((Date.now() - started) / 1000);
+
+        saveRecord("memory" + count, moves, true);
+
+        document.getElementById("result").innerHTML = `
+          <div class="panel">
+            <h2>🏆 Partie terminée !</h2>
+            <p>${moves} essais • ${seconds} secondes</p>
+            <button class="primary" onclick="startMemory(${count})">
+              Rejouer
+            </button>
+          </div>`;
+      }
+    } else {
+      locked = true;
+
+      setTimeout(() => {
+        if (gameId !== currentGame) return;
+        opened = [];
+        locked = false;
+        render();
+      }, 1000);
+    }
+  }
+
+  render();
+}
+
+function startQuiz() {
+  stopGame();
+
+  const questions = shuffle(patterns).slice(0, 10);
+  let index = 0;
+  let score = 0;
+
+  function question() {
+    if (index >= questions.length) {
+      saveRecord("quiz", score);
+
+      app.innerHTML = `
+        ${backButton()}
+        <div class="panel">
+          <h2>🏆 Quiz terminé</h2>
+          <h1>${score}/10</h1>
+          <p>${score >= 8
+            ? "Très bonne maîtrise des figures."
+            : "Continue à réviser les configurations."}</p>
+          <button class="primary" onclick="startQuiz()">Rejouer</button>
+        </div>`;
+      return;
+    }
+
+    const p = questions[index];
+
+    const choices = shuffle([
+      p,
+      ...shuffle(patterns.filter(x => x !== p)).slice(0, 3)
+    ]);
+
+    app.innerHTML = `
+      ${backButton()}
+      <h2>🧠 Quiz chartiste</h2>
+
+      <div class="stats">
+        <span>Question ${index + 1}/10</span>
+        <span>Score : ${score}</span>
+      </div>
+
+      <div class="progress">
+        <div style="width:${index * 10}%"></div>
+      </div>
+
+      <div class="panel">
+        ${chart(p)}
+      </div>
+
+      <strong>Quelle est cette figure ?</strong>
+      <div class="options" id="choices"></div>
+      <div id="feedback"></div>
+    `;
+
+    const container = document.getElementById("choices");
+
+    choices.forEach(choice => {
+      const button = document.createElement("button");
+      button.textContent = choice.name;
+
+      button.onclick = () => {
+        const correct = choice === p;
+        if (correct) score++;
+
+        [...container.children].forEach(b => {
+          b.disabled = true;
+
+          if (b.textContent === p.name) {
+            b.classList.add("correct");
+          }
+        });
+
+        if (!correct) button.classList.add("wrong");
+
+        tg?.HapticFeedback?.notificationOccurred(
+          correct ? "success" : "error"
+        );
+
+        document.getElementById("feedback").innerHTML = `
+          <div class="panel">
+            <h3>${correct ? "✅ Bonne réponse" : "❌ Mauvaise réponse"}</h3>
+            <strong>${p.name}</strong>
+            <p>${p.type} • ${p.bias}</p>
+            <p>${p.desc}</p>
+            <button class="primary" id="next">
+              ${index === 9 ? "Voir mon score" : "Question suivante →"}
+            </button>
+          </div>
+        `;
+
+        document.getElementById("next").onclick = () => {
+          index++;
+          question();
+        };
+      };
+
+      container.appendChild(button);
+    });
+  }
+
+  question();
+}
+
+function library(filter = "Toutes") {
+  stopGame();
+
+  const list = patterns.filter(p =>
+    filter === "Toutes" || p.type === filter
+  );
+
+  app.innerHTML = `
+    ${backButton()}
+    <h2>📚 Bibliothèque</h2>
+
+    <div class="toolbar">
+      <button onclick="library('Toutes')">Toutes</button>
+      <button onclick="library('Continuation')">Continuation</button>
+      <button onclick="library('Retournement')">Retournement</button>
+    </div>
+
+    ${list.map(p => `
+      <div class="panel">
+        <span class="tag">${p.type}</span>
+        <h3>${p.name}</h3>
+        ${chart(p)}
+        <strong>Biais : ${p.bias}</strong>
+        <p>${p.desc}</p>
+      </div>
+    `).join("")}
+
+    <p>Une figure chartiste ne garantit jamais le mouvement futur du prix.</p>
+  `;
+}
+
+function recordsPage() {
+  stopGame();
+
+  const r = getRecords();
+
+  app.innerHTML = `
+    ${backButton()}
+    <h2>🏆 Mes records</h2>
+
+    <div class="panel">
+      <h3>Quiz</h3>
+      <h1>${r.quiz ?? "—"}/10</h1>
+    </div>
+
+    ${[4,8,12].map((n,i) => `
+      <div class="panel">
+        <h3>Memory — ${["Débutant","Intermédiaire","Expert"][i]}</h3>
+        <h1>${r["memory" + n] ?? "—"}</h1>
+        <p>Meilleur nombre d'essais</p>
+      </div>
+    `).join("")}
+
+    <p>Les records sont enregistrés localement sur cet appareil.</p>
+  `;
+}
+
+home();
+</script>
+</body>
+</html>
