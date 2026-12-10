@@ -737,5 +737,469 @@ function recordsPage() {
 
 home();
 </script>
+
+<script>
+/* BULL & CHILL ACADEMY — V2 */
+
+const candles = [
+  ["Doji","Neutre","Indécision entre acheteurs et vendeurs.",[[60,62,20,100]]],
+  ["Marteau","Haussier","Après une baisse, une longue mèche basse traduit un rejet des prix inférieurs.",[[35,25,20,110]]],
+  ["Étoile filante","Baissier","Après une hausse, une longue mèche haute traduit un rejet des prix supérieurs.",[[90,100,10,105]]],
+  ["Avalement haussier","Haussier","Le corps haussier englobe le corps baissier précédent.",[[45,75,35,85],[85,30,20,95]]],
+  ["Avalement baissier","Baissier","Le corps baissier englobe le corps haussier précédent.",[[75,45,35,85],[30,85,20,95]]],
+  ["Étoile du matin","Haussier","Trois bougies suggérant un retournement après une baisse.",[[25,80,15,85],[90,85,80,100],[85,35,25,95]]],
+  ["Étoile du soir","Baissier","Trois bougies suggérant un retournement après une hausse.",[[85,30,20,95],[20,25,10,35],[25,80,15,90]]],
+  ["Marubozu haussier","Haussier","Grande bougie haussière sans mèche significative.",[[100,20,20,100]]],
+  ["Marubozu baissier","Baissier","Grande bougie baissière sans mèche significative.",[[20,100,20,100]]],
+  ["Marteau inversé","Haussier","Après une baisse, un petit corps et une longue mèche haute peuvent annoncer un retournement.",[[95,85,10,100]]]
+];
+
+function candleChart(c) {
+  return `<svg viewBox="0 0 180 120">
+    ${[20,40,60,80,100].map(y =>
+      `<line x1="0" x2="180" y1="${y}" y2="${y}" stroke="#334155" stroke-width=".5"/>`
+    ).join("")}
+    ${c[3].map((v,i)=>{
+      const x=90+(i-(c[3].length-1)/2)*38;
+      const color=v[1]<v[0]?"#34d399":"#fb7185";
+      return `<line x1="${x}" x2="${x}" y1="${v[2]}" y2="${v[3]}" stroke="${color}" stroke-width="2"/>
+      <rect x="${x-11}" y="${Math.min(v[0],v[1])}" width="22" height="${Math.max(2,Math.abs(v[0]-v[1]))}" fill="${color}" rx="1"/>`;
+    }).join("")}
+  </svg>`;
+}
+
+function getProfile(){
+  try {
+    return JSON.parse(localStorage.getItem("bcProfileV2")) || {xp:0,correct:0,total:0,games:0,errors:{}};
+  } catch {
+    return {xp:0,correct:0,total:0,games:0,errors:{}};
+  }
+}
+
+function updateProfile(correct,key){
+  const p=getProfile();
+  p.total++;
+  if(correct){
+    p.correct++;
+    p.xp+=10;
+  } else {
+    p.xp+=2;
+    p.errors[key]=(p.errors[key]||0)+1;
+  }
+  localStorage.setItem("bcProfileV2",JSON.stringify(p));
+}
+
+function finishGame(){
+  const p=getProfile();
+  p.games++;
+  p.xp+=20;
+  localStorage.setItem("bcProfileV2",JSON.stringify(p));
+}
+
+const extraStyle=document.createElement("style");
+extraStyle.textContent=`
+.v2hero {
+  background:linear-gradient(135deg,#064e3b,#1e293b);
+  border:1px solid #34d399;
+  border-radius:18px;
+  padding:18px;
+  margin-bottom:18px;
+}
+.v2hero h2 {margin:8px 0;}
+.v2hero p {color:#d1fae5;}
+.xpbar {
+  height:8px;
+  background:#0f172a;
+  border-radius:20px;
+  overflow:hidden;
+}
+.xpbar div {
+  height:100%;
+  background:#34d399;
+}
+.tradebuttons {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:8px;
+}
+.longbtn {background:#065f46;}
+.shortbtn {background:#881337;}
+.tile {transition:transform .15s;}
+.tile:active {transform:scale(.97);}
+`;
+document.head.appendChild(extraStyle);
+
+function tileV2(icon,name,desc,action){
+  return `<button class="tile" onclick="${action}">
+    <span>${icon}</span>
+    <strong>${name}</strong>
+    <small>${desc}</small>
+  </button>`;
+}
+
+home=function(){
+  stopGame();
+  const p=getProfile();
+  const level=1+Math.floor(p.xp/100);
+  app.innerHTML=`
+    <div class="v2hero">
+      <div class="tag" style="color:#6ee7b7">ACADEMY V2</div>
+      <h2>Niveau ${level} — ${level<5?"Apprenti":level<10?"Analyste":"Expert"}</h2>
+      <p>${p.xp} XP • ${p.total?Math.round(p.correct/p.total*100):0}% de réussite</p>
+      <div class="xpbar"><div style="width:${p.xp%100}%"></div></div>
+      <small>${p.xp%100}/100 XP avant le niveau suivant</small>
+    </div>
+
+    <h2>🎮 Entraînement</h2>
+    <div class="menu">
+      ${tileV2("🧩","Memory","Figures chartistes","memoryMenu()")}
+      ${tileV2("🕯️","Chandeliers","Reconnais les bougies","candleQuiz()")}
+      ${tileV2("🧠","Quiz classique","Identifie les figures","startQuiz()")}
+      ${tileV2("🎯","Quiz avancé","Teste ta compréhension","advancedQuiz()")}
+      ${tileV2("📈","Simulator","Long, Short ou Attendre","simulator()")}
+      ${tileV2("⚡","Speed Trading","60 secondes de défi","speedGame()")}
+      ${tileV2("🔄","Révisions","Travaille tes erreurs","reviewErrors()")}
+      ${tileV2("🏆","Mon profil","XP et statistiques","profilePage()")}
+    </div>
+
+    <h2>📚 Apprendre</h2>
+    <div class="menu">
+      ${tileV2("📊","Figures","Bibliothèque chartiste","library()")}
+      ${tileV2("📖","Bougies","Bibliothèque chandeliers","candleLibrary()")}
+    </div>
+  `;
+};
+
+function candleLibrary(){
+  stopGame();
+  app.innerHTML=`
+    ${backButton()}
+    <h2>Bibliothèque des chandeliers</h2>
+    <p>Le contexte de tendance est indispensable pour interpréter une bougie.</p>
+    ${candles.map(c=>`
+      <div class="panel">
+        <h3>${c[0]}</h3>
+        ${candleChart(c)}
+        <strong>Biais : ${c[1]}</strong>
+        <p>${c[2]}</p>
+      </div>
+    `).join("")}
+  `;
+}
+
+const advancedQuestions=[
+  ["Quand un double sommet est-il confirmé ?",["Rupture du support intermédiaire","Formation du premier sommet","Hausse du RSI","Contact avec une EMA"],0,"La rupture du support intermédiaire constitue la confirmation classique."],
+  ["Un drapeau haussier apparaît après…",["Une impulsion haussière","Une baisse uniquement","Un marché sans mouvement","Un gap baissier obligatoire"],0,"Le drapeau est une consolidation après une impulsion."],
+  ["Que représente la ligne de cou d'une ETE ?",["Un niveau de confirmation","Une moyenne mobile","Un objectif garanti","Un indicateur de volume"],0,"Sa rupture peut confirmer le retournement."],
+  ["Un triangle ascendant possède…",["Des creux ascendants","Des sommets descendants uniquement","Deux supports horizontaux","Aucune résistance"],0,"Les creux remontent vers une résistance horizontale."],
+  ["Un Doji indique principalement…",["Une indécision","Une hausse garantie","Une baisse garantie","Un volume élevé"],0,"Son ouverture et sa clôture sont proches."],
+  ["Avant une cassure de résistance, il est possible de…",["Attendre une confirmation","Acheter systématiquement","Ignorer le risque","Supprimer son stop"],0,"Attendre permet d'éviter certaines fausses cassures."],
+  ["Une figure chartiste garantit-elle le mouvement futur ?",["Non","Oui","Oui en 15 minutes","Oui avec le RSI"],0,"Les figures donnent des scénarios, jamais des certitudes."],
+  ["Qu'est-ce qu'une fausse cassure ?",["Un franchissement suivi d'une réintégration","Une hausse continue","Une moyenne mobile plate","Un chandelier sans mèche"],0,"Le prix franchit un niveau puis revient dans la zone précédente."],
+  ["Quel est le rôle du stop-loss ?",["Limiter le risque prévu","Garantir un bénéfice","Augmenter le levier","Prédire la tendance"],0,"Un stop limite le risque prévu, mais son exécution peut subir du slippage."],
+  ["Un risque de 20 € pour un gain potentiel de 60 € donne quel ratio rendement/risque ?",["3:1","1:3","2:1","1:1"],0,"60 divisé par 20 donne un ratio de 3."],
+  ["Un marteau est surtout pertinent après…",["Une baisse","Une hausse uniquement","Une cassure quelconque","Une annonce obligatoire"],0,"Le marteau traduit un rejet des prix bas après une baisse."],
+  ["Une EMA est…",["Une moyenne pondérant davantage les prix récents","Un indicateur de volume","Une résistance fixe","Une mesure du carnet d'ordres"],0,"L'EMA réagit davantage aux variations récentes."]
+];
+
+function candleQuestions(){
+  return candles.map(c=>({
+    key:c[0],
+    prompt:"Quel est ce chandelier ?",
+    visual:candleChart(c),
+    answer:c[0],
+    choices:shuffle([c[0],...shuffle(candles.filter(x=>x!==c)).slice(0,3).map(x=>x[0])]),
+    explanation:c[2]
+  }));
+}
+
+function advancedBank(){
+  return advancedQuestions.map(q=>({
+    key:q[0],
+    prompt:q[0],
+    visual:"",
+    answer:q[1][q[2]],
+    choices:shuffle(q[1]),
+    explanation:q[3]
+  }));
+}
+
+function patternQuestions(){
+  return patterns.map(p=>({
+    key:p.name,
+    prompt:"Quelle est cette figure ?",
+    visual:chart(p),
+    answer:p.name,
+    choices:shuffle([p.name,...shuffle(patterns.filter(x=>x!==p)).slice(0,3).map(x=>x.name)]),
+    explanation:p.desc
+  }));
+}
+
+function runV2Quiz(title,bank){
+  stopGame();
+  const questions=shuffle(bank).slice(0,10);
+  let index=0,score=0;
+
+  function render(){
+    if(index>=questions.length){
+      finishGame();
+      app.innerHTML=`
+        ${backButton()}
+        <div class="panel">
+          <h2>🏆 Partie terminée</h2>
+          <h1>${score}/${questions.length}</h1>
+          <p>+${score*10+(questions.length-score)*2+20} XP</p>
+          <button class="primary" onclick="home()">Continuer</button>
+        </div>`;
+      return;
+    }
+
+    const q=questions[index];
+    app.innerHTML=`
+      ${backButton()}
+      <h2>${title}</h2>
+      <div class="stats">
+        <span>${index+1}/${questions.length}</span>
+        <span>Score : ${score}</span>
+      </div>
+      <div class="progress"><div style="width:${index/questions.length*100}%"></div></div>
+      ${q.visual?`<div class="panel">${q.visual}</div>`:""}
+      <h3>${q.prompt}</h3>
+      <div class="options" id="v2choices"></div>
+      <div id="v2feedback"></div>
+    `;
+
+    const container=document.getElementById("v2choices");
+
+    q.choices.forEach(choice=>{
+      const b=document.createElement("button");
+      b.textContent=choice;
+      b.onclick=()=>{
+        const correct=choice===q.answer;
+        if(correct)score++;
+        updateProfile(correct,q.key);
+
+        [...container.children].forEach(x=>{
+          x.disabled=true;
+          if(x.textContent===q.answer)x.classList.add("correct");
+        });
+
+        if(!correct)b.classList.add("wrong");
+
+        document.getElementById("v2feedback").innerHTML=`
+          <div class="panel">
+            <h3>${correct?"✅ Bonne réponse":"❌ À retenir"}</h3>
+            <strong>${q.answer}</strong>
+            <p>${q.explanation}</p>
+            <button class="primary" id="v2next">Continuer →</button>
+          </div>`;
+        document.getElementById("v2next").onclick=()=>{
+          index++;
+          render();
+        };
+      };
+      container.appendChild(b);
+    });
+  }
+  render();
+}
+
+function candleQuiz(){
+  runV2Quiz("🕯️ Chandeliers japonais",candleQuestions());
+}
+
+function advancedQuiz(){
+  runV2Quiz("🎯 Quiz avancé",advancedBank());
+}
+
+const scenarios=[
+  {
+    name:"Double sommet confirmé",
+    points:"5,105 20,70 35,25 50,65 65,25 80,65 100,90 115,105",
+    lines:[[35,65,115,65]],
+    answer:"SHORT",
+    desc:"Le support intermédiaire est cassé. Le scénario baissier est privilégié, sous réserve de gestion du risque."
+  },
+  {
+    name:"Double creux confirmé",
+    points:"5,15 20,50 35,95 50,55 65,95 80,55 100,30 115,15",
+    lines:[[35,55,115,55]],
+    answer:"LONG",
+    desc:"La résistance intermédiaire est franchie. Le scénario haussier devient pertinent."
+  },
+  {
+    name:"Triangle sans confirmation",
+    points:"5,100 20,25 35,85 50,25 65,65 80,25 95,45 110,30",
+    lines:[[20,25,115,25],[20,100,115,25]],
+    answer:"ATTENDRE",
+    desc:"La résistance n'est pas encore franchie. Attendre la confirmation est le scénario retenu."
+  },
+  {
+    name:"Range non cassé",
+    points:"5,55 20,25 35,85 50,25 65,85 80,25 95,85 115,55",
+    lines:[[10,25,115,25],[10,85,115,85]],
+    answer:"ATTENDRE",
+    desc:"Le prix reste au milieu du range. Aucune cassure directionnelle n'est confirmée."
+  },
+  {
+    name:"Drapeau haussier confirmé",
+    points:"5,110 30,20 45,45 55,30 65,55 75,40 85,65 95,35 115,5",
+    lines:[[30,20,95,50],[40,43,90,68]],
+    answer:"LONG",
+    desc:"La consolidation descendante est franchie par le haut après une impulsion haussière."
+  },
+  {
+    name:"Drapeau baissier confirmé",
+    points:"5,5 30,100 45,75 55,90 65,65 75,80 85,55 95,85 115,115",
+    lines:[[30,100,95,65],[40,72,90,47]],
+    answer:"SHORT",
+    desc:"La consolidation ascendante est cassée par le bas après une impulsion baissière."
+  }
+];
+
+function simulator(){
+  const bank=scenarios.map(s=>({
+    key:s.name,
+    prompt:"Quel scénario est favorisé par ce graphique ?",
+    visual:chart({path:s.points,lines:s.lines}),
+    answer:s.answer,
+    choices:["LONG","ATTENDRE","SHORT"],
+    explanation:s.desc+" Il s'agit d'un exercice sur données synthétiques, pas d'un signal réel."
+  }));
+  runV2Quiz("📈 Trading Simulator",bank);
+}
+
+function speedGame(){
+  stopGame();
+  const currentGame=gameId;
+  let score=0,total=0;
+  const end=Date.now()+60000;
+  let bank=shuffle([...patternQuestions(),...candleQuestions()]);
+  let index=0;
+  let finished=false;
+
+  app.innerHTML=`
+    ${backButton()}
+    <h2>⚡ Speed Trading</h2>
+    <div class="stats">
+      <span id="speedtime">60 s</span>
+      <span id="speedscore">0 point</span>
+    </div>
+    <div class="progress"><div id="speedbar" style="width:100%"></div></div>
+    <div id="speedquestion"></div>
+  `;
+
+  function finish(){
+    if(finished||currentGame!==gameId)return;
+    finished=true;
+    clearInterval(timer);
+    saveRecord("speedV2",score);
+    finishGame();
+    app.innerHTML=`
+      ${backButton()}
+      <div class="panel">
+        <h2>⏱️ Temps écoulé</h2>
+        <h1>${score} points</h1>
+        <p>${total} réponses • ${total?Math.round(score/total*100):0}% de réussite</p>
+        <button class="primary" onclick="speedGame()">Rejouer</button>
+      </div>`;
+  }
+
+  function render(){
+    if(Date.now()>=end){finish();return;}
+    if(index>=bank.length){
+      bank=shuffle(bank);
+      index=0;
+    }
+
+    const q=bank[index];
+    const area=document.getElementById("speedquestion");
+    area.innerHTML=`
+      <div class="panel">${q.visual}</div>
+      <h3>${q.prompt}</h3>
+      <div class="options" id="speedchoices"></div>`;
+
+    q.choices.forEach(choice=>{
+      const b=document.createElement("button");
+      b.textContent=choice;
+      b.onclick=()=>{
+        if(finished||currentGame!==gameId)return;
+        if(Date.now()>=end){finish();return;}
+        total++;
+        const correct=choice===q.answer;
+        if(correct)score++;
+        updateProfile(correct,q.key);
+        index++;
+        document.getElementById("speedscore").textContent=score+" points";
+        render();
+      };
+      document.getElementById("speedchoices").appendChild(b);
+    });
+  }
+
+  timer=setInterval(()=>{
+    if(currentGame!==gameId)return;
+    const remaining=Math.max(0,end-Date.now());
+    document.getElementById("speedtime").textContent=Math.ceil(remaining/1000)+" s";
+    document.getElementById("speedbar").style.width=remaining/60000*100+"%";
+    if(remaining===0)finish();
+  },100);
+
+  render();
+}
+
+function reviewErrors(){
+  const p=getProfile();
+  const bank=[...candleQuestions(),...advancedBank(),...patternQuestions()];
+  const errors=bank.filter(q=>p.errors[q.key]>0);
+
+  if(!errors.length){
+    stopGame();
+    app.innerHTML=`
+      ${backButton()}
+      <div class="panel">
+        <h2>🔄 Révisions</h2>
+        <p>Aucune erreur enregistrée. Termine un quiz V2 pour personnaliser tes révisions.</p>
+        <button onclick="advancedQuiz()">Commencer un quiz</button>
+      </div>`;
+    return;
+  }
+  runV2Quiz("🔄 Révision des erreurs",errors);
+}
+
+function profilePage(){
+  stopGame();
+  const p=getProfile();
+  const r=getRecords();
+  const accuracy=p.total?Math.round(p.correct/p.total*100):0;
+  app.innerHTML=`
+    ${backButton()}
+    <h2>🏆 Mon profil</h2>
+    <div class="v2hero">
+      <h2>Niveau ${1+Math.floor(p.xp/100)}</h2>
+      <h1>${p.xp} XP</h1>
+    </div>
+    <div class="panel">
+      <h3>Statistiques V2</h3>
+      <p>Parties terminées : ${p.games}</p>
+      <p>Bonnes réponses : ${p.correct}/${p.total}</p>
+      <p>Précision : ${accuracy}%</p>
+      <p>Record Speed Trading : ${r.speedV2??"—"}</p>
+    </div>
+    <div class="panel">
+      <h3>Badges</h3>
+      <p>${p.games>=1?"🏅":"🔒"} Première partie</p>
+      <p>${p.correct>=50?"🏅":"🔒"} 50 bonnes réponses</p>
+      <p>${p.xp>=500?"🏅":"🔒"} 500 XP</p>
+      <p>${p.total>=20&&accuracy>=90?"🏅":"🔒"} Précision de 90 %</p>
+      <p>${(r.speedV2||0)>=15?"🏅":"🔒"} Speed Master</p>
+    </div>
+    <button onclick="recordsPage()">Voir mes records V1</button>
+    <p>Progression enregistrée sur cet appareil.</p>
+  `;
+}
+
+home();
+</script>
 </body>
 </html>
